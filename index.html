@@ -1,0 +1,771 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dustin's Aquarium Command Center</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;1,300&display=swap');
+
+  :root {
+    --bg: #0c0c0f;
+    --surface: #13131a;
+    --border: rgba(255,255,255,0.07);
+    --neon: #ff2d78;
+    --neon2: #00f0ff;
+    --bonsai: #4aad7a;
+    --bonsai2: #c9a84c;
+    --jungle: #7c5cbf;
+    --jungle2: #e8a44a;
+    --sky: #38b6ff;
+    --sky2: #a8e6cf;
+    --text: #c8c8d8;
+    --dim: rgba(200,200,216,0.4);
+    --card: rgba(255,255,255,0.03);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'DM Mono', monospace;
+    font-weight: 300;
+    min-height: 100vh;
+  }
+
+  .masthead {
+    padding: 32px 16px 24px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .masthead::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(ellipse 80% 60% at 0% 0%, rgba(255,45,120,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse 60% 60% at 100% 100%, rgba(124,92,191,0.07) 0%, transparent 50%),
+      radial-gradient(ellipse 50% 40% at 50% 50%, rgba(74,173,122,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 80% 20%, rgba(56,182,255,0.05) 0%, transparent 50%);
+    pointer-events: none;
+  }
+
+  .masthead-inner { position: relative; z-index: 1; }
+  .masthead-label { font-size: 0.6rem; letter-spacing: 0.3em; text-transform: uppercase; color: var(--dim); margin-bottom: 6px; }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 8vw, 3.5rem);
+    letter-spacing: 0.05em;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--neon2) 0%, var(--bonsai) 35%, var(--jungle2) 70%, var(--sky) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+  }
+
+  .masthead-sub { font-size: 0.62rem; color: var(--dim); letter-spacing: 0.15em; text-transform: uppercase; margin-top: 8px; }
+
+  /* Cycle status banner */
+  .cycle-banner {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+    background: rgba(255,255,255,0.01);
+  }
+
+  .cycle-cell {
+    padding: 10px 8px;
+    text-align: center;
+    border-right: 1px solid var(--border);
+  }
+
+  .cycle-cell:last-child { border-right: none; }
+  .cycle-tank { font-size: 0.45rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dim); display: block; margin-bottom: 3px; }
+  .cycle-day { font-family: 'Bebas Neue', sans-serif; font-size: 1.1rem; display: block; }
+  .cycle-status { font-size: 0.42rem; color: var(--dim); display: block; margin-top: 2px; font-style: italic; }
+
+  /* Tabs — now 4 columns */
+  .tab-bar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg);
+  }
+
+  .tab {
+    padding: 12px 6px;
+    text-align: center;
+    cursor: pointer;
+    border-right: 1px solid var(--border);
+    transition: background 0.2s;
+    position: relative;
+  }
+
+  .tab:last-child { border-right: none; }
+  .tab:hover { background: rgba(255,255,255,0.03); }
+
+  .tab.active::after {
+    content: '';
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    height: 2px;
+  }
+
+  .tab[data-tank="neon"].active::after { background: var(--neon); }
+  .tab[data-tank="bonsai"].active::after { background: var(--bonsai); }
+  .tab[data-tank="jungle"].active::after { background: var(--jungle); }
+  .tab[data-tank="kaylen"].active::after { background: var(--sky); }
+
+  .tab-icon { font-size: 1rem; display: block; margin-bottom: 3px; }
+  .tab-name { font-family: 'Bebas Neue', sans-serif; font-size: 0.65rem; letter-spacing: 0.1em; display: block; }
+
+  .tab[data-tank="neon"] .tab-name { color: var(--neon); }
+  .tab[data-tank="bonsai"] .tab-name { color: var(--bonsai); }
+  .tab[data-tank="jungle"] .tab-name { color: var(--jungle); }
+  .tab[data-tank="kaylen"] .tab-name { color: var(--sky); }
+
+  .tab-size { font-size: 0.45rem; color: var(--dim); letter-spacing: 0.08em; display: block; }
+
+  .tank-panel { display: none; }
+  .tank-panel.active { display: block; }
+
+  .budget-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    padding: 16px;
+    gap: 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .bstat { text-align: center; }
+  .bstat-label { font-size: 0.5rem; letter-spacing: 0.2em; text-transform: uppercase; color: var(--dim); display: block; margin-bottom: 4px; }
+  .bstat-val { font-family: 'Bebas Neue', sans-serif; font-size: 1.4rem; letter-spacing: 0.05em; }
+
+  .prog-wrap { padding: 10px 16px 14px; border-bottom: 1px solid var(--border); }
+  .prog-row { display: flex; justify-content: space-between; margin-bottom: 5px; }
+  .prog-label { font-size: 0.52rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--dim); }
+  .prog-pct { font-size: 0.55rem; letter-spacing: 0.1em; }
+  .prog-track { height: 2px; background: rgba(255,255,255,0.06); border-radius: 1px; overflow: hidden; }
+  .prog-fill { height: 100%; border-radius: 1px; transition: width 0.5s ease; }
+  .neon-fill { background: linear-gradient(90deg, var(--neon), var(--neon2)); }
+  .bonsai-fill { background: linear-gradient(90deg, var(--bonsai), var(--bonsai2)); }
+  .jungle-fill { background: linear-gradient(90deg, var(--jungle), var(--jungle2)); }
+  .kaylen-fill { background: linear-gradient(90deg, var(--sky), var(--sky2)); }
+
+  .phases { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+
+  .phase {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+  }
+
+  .phase-hdr {
+    display: flex; align-items: center; gap: 10px;
+    padding: 10px 14px;
+    background: rgba(255,255,255,0.02);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phase-tag { font-family: 'Bebas Neue', sans-serif; font-size: 0.65rem; padding: 2px 8px; border-radius: 2px; letter-spacing: 0.08em; white-space: nowrap; }
+  .phase-title { font-family: 'Bebas Neue', sans-serif; font-size: 0.75rem; letter-spacing: 0.1em; flex: 1; color: rgba(255,255,255,0.7); }
+  .phase-cost { font-size: 0.6rem; color: var(--dim); white-space: nowrap; }
+
+  .item {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    align-items: start;
+    gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255,255,255,0.03);
+    transition: background 0.15s;
+  }
+
+  .item:last-child { border-bottom: none; }
+  .item:hover { background: rgba(255,255,255,0.02); }
+  .item.done { opacity: 0.4; }
+  .item-name { font-size: 0.72rem; color: rgba(255,255,255,0.8); line-height: 1.4; margin-bottom: 2px; }
+  .item.done .item-name::after { content: ' ✓'; font-size: 0.65rem; }
+  .item-note { font-size: 0.58rem; color: var(--dim); line-height: 1.4; font-style: italic; }
+  .item-price { font-family: 'Bebas Neue', sans-serif; font-size: 0.85rem; text-align: right; white-space: nowrap; letter-spacing: 0.05em; }
+  .item-lbl { display: block; font-family: 'DM Mono', monospace; font-size: 0.42rem; color: var(--dim); letter-spacing: 0.12em; text-align: right; margin-bottom: 1px; }
+
+  .chk { width: 18px; height: 18px; border: 1px solid rgba(255,255,255,0.2); border-radius: 2px; background: transparent; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; margin-top: 2px; transition: all 0.15s; }
+  .chk:hover { border-color: rgba(255,255,255,0.5); }
+  .chk.on { border-color: transparent; }
+  .chk.on::after { content: '✓'; font-size: 0.6rem; font-weight: bold; color: var(--bg); }
+
+  #panel-neon .chk:hover { border-color: var(--neon); }
+  #panel-neon .chk.on { background: var(--neon); }
+  #panel-neon .item-price { color: var(--neon2); }
+  #panel-bonsai .chk:hover { border-color: var(--bonsai); }
+  #panel-bonsai .chk.on { background: var(--bonsai); }
+  #panel-bonsai .item-price { color: var(--bonsai2); }
+  #panel-jungle .chk:hover { border-color: var(--jungle2); }
+  #panel-jungle .chk.on { background: var(--jungle2); }
+  #panel-jungle .item-price { color: var(--jungle2); }
+  #panel-kaylen .chk:hover { border-color: var(--sky); }
+  #panel-kaylen .chk.on { background: var(--sky); }
+  #panel-kaylen .item-price { color: var(--sky2); }
+
+  #panel-neon .phase-tag { background: rgba(255,45,120,0.15); color: var(--neon); border: 1px solid rgba(255,45,120,0.3); }
+  #panel-bonsai .phase-tag { background: rgba(74,173,122,0.15); color: var(--bonsai); border: 1px solid rgba(74,173,122,0.3); }
+  #panel-jungle .phase-tag { background: rgba(124,92,191,0.15); color: #aa88ee; border: 1px solid rgba(124,92,191,0.3); }
+  #panel-kaylen .phase-tag { background: rgba(56,182,255,0.15); color: var(--sky); border: 1px solid rgba(56,182,255,0.3); }
+
+  .tips { margin: 0 12px 12px; padding: 12px 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card); }
+  .tips-title { font-family: 'Bebas Neue', sans-serif; font-size: 0.7rem; letter-spacing: 0.15em; margin-bottom: 8px; }
+  .tip { font-size: 0.6rem; color: var(--dim); line-height: 1.7; padding-left: 12px; position: relative; margin-bottom: 3px; font-style: italic; }
+  .tip::before { content: '›'; position: absolute; left: 0; color: var(--text); }
+
+  .stocking { margin: 0 12px 12px; padding: 12px 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card); }
+  .stocking-title { font-family: 'Bebas Neue', sans-serif; font-size: 0.7rem; letter-spacing: 0.15em; margin-bottom: 8px; }
+  .stock-item { font-size: 0.6rem; color: var(--dim); line-height: 1.7; padding-left: 12px; position: relative; font-style: italic; }
+  .stock-item::before { content: '◆'; position: absolute; left: 0; font-size: 0.4rem; top: 3px; }
+
+  /* Water test log */
+  .test-log { margin: 0 12px 12px; padding: 12px 14px; border-radius: 3px; border: 1px solid var(--border); background: var(--card); }
+  .test-log-title { font-family: 'Bebas Neue', sans-serif; font-size: 0.7rem; letter-spacing: 0.15em; margin-bottom: 10px; }
+  .test-row { display: grid; grid-template-columns: auto 1fr 1fr 1fr 1fr; gap: 8px; align-items: center; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.04); font-size: 0.58rem; }
+  .test-row:last-child { border-bottom: none; }
+  .test-date { color: var(--dim); font-style: italic; white-space: nowrap; }
+  .test-val { text-align: center; font-family: 'Bebas Neue', sans-serif; font-size: 0.75rem; }
+  .test-header { color: var(--dim); font-size: 0.45rem; letter-spacing: 0.1em; text-transform: uppercase; text-align: center; }
+  .val-good { color: #4aad7a; }
+  .val-warn { color: #e8a44a; }
+  .val-ok { color: var(--neon2); }
+
+  footer { text-align: center; padding: 16px; font-size: 0.52rem; color: rgba(255,255,255,0.12); letter-spacing: 0.12em; border-top: 1px solid var(--border); }
+</style>
+</head>
+<body>
+
+<div class="masthead">
+  <div class="masthead-inner">
+    <div class="masthead-label">Dustin's Aquarium Builds · Vinton, Virginia</div>
+    <h1>Command Center</h1>
+    <div class="masthead-sub">4 Active Builds · All Cycling · v2.0</div>
+  </div>
+</div>
+
+<!-- CYCLE STATUS BANNER -->
+<div class="cycle-banner">
+  <div class="cycle-cell">
+    <span class="cycle-tank" style="color:var(--neon)">Neon Betta · 3 Gal</span>
+    <span class="cycle-day" style="color:var(--neon)">Day 3</span>
+    <span class="cycle-status">Started May 3 · Bedroom</span>
+  </div>
+  <div class="cycle-cell">
+    <span class="cycle-tank" style="color:var(--bonsai)">Bonsai · 5 Gal</span>
+    <span class="cycle-day" style="color:var(--bonsai)">Day 5</span>
+    <span class="cycle-status">Started May 1 · Living Room</span>
+  </div>
+  <div class="cycle-cell">
+    <span class="cycle-tank" style="color:#aa88ee">Jungle · 13.3 Gal</span>
+    <span class="cycle-day" style="color:#aa88ee">Day 6</span>
+    <span class="cycle-status">Started Apr 30 · Kitchen</span>
+  </div>
+  <div class="cycle-cell">
+    <span class="cycle-tank" style="color:var(--sky)">Kaylen · 14 Gal</span>
+    <span class="cycle-day" style="color:var(--sky)">Day 23 🏆</span>
+    <span class="cycle-status">Betta Day ~May 9-11! 🐠</span>
+  </div>
+</div>
+
+<!-- TABS -->
+<div class="tab-bar">
+  <div class="tab active" data-tank="neon" onclick="switchTab('neon')">
+    <span class="tab-icon">🐠</span>
+    <span class="tab-name">Neon Betta</span>
+    <span class="tab-size">3 GAL · BEDROOM</span>
+  </div>
+  <div class="tab" data-tank="bonsai" onclick="switchTab('bonsai')">
+    <span class="tab-icon">🌿</span>
+    <span class="tab-name">Bonsai Betta</span>
+    <span class="tab-size">5 GAL · LIVING RM</span>
+  </div>
+  <div class="tab" data-tank="jungle" onclick="switchTab('jungle')">
+    <span class="tab-icon">🌴</span>
+    <span class="tab-name">Jungle</span>
+    <span class="tab-size">13.3 GAL · KITCHEN</span>
+  </div>
+  <div class="tab" data-tank="kaylen" onclick="switchTab('kaylen')">
+    <span class="tab-icon">💙</span>
+    <span class="tab-name">Kaylen's Tank</span>
+    <span class="tab-size">14 GAL · HER ROOM</span>
+  </div>
+</div>
+
+<!-- NEON BETTA PANEL -->
+<div class="tank-panel active" id="panel-neon">
+  <div class="budget-strip">
+    <div class="bstat"><span class="bstat-label">Est. Total</span><span class="bstat-val" id="neon-total" style="color:var(--neon2)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Invested</span><span class="bstat-val" id="neon-spent" style="color:var(--neon)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Remaining</span><span class="bstat-val" id="neon-remain" style="color:#aaa">$0</span></div>
+  </div>
+  <div class="prog-wrap">
+    <div class="prog-row"><span class="prog-label">Build Progress</span><span class="prog-pct" id="neon-pct" style="color:var(--neon)">0%</span></div>
+    <div class="prog-track"><div class="prog-fill neon-fill" id="neon-bar" style="width:0%"></div></div>
+  </div>
+  <div class="phases" id="neon-phases"></div>
+  <div class="stocking" style="border-color:rgba(255,45,120,0.2)">
+    <div class="stocking-title" style="color:var(--neon)">◆ Planned Livestock</div>
+    <div class="stock-item">1x Betta fish — TBD (GloFish, alien betta, or standard)</div>
+    <div class="stock-item">Add ONLY after full 4-6 week cycle complete</div>
+  </div>
+  <div class="tips" style="border-color:rgba(0,240,255,0.15)">
+    <div class="tips-title" style="color:var(--neon2)">⚡ Tips</div>
+    <div class="tip">Petco Vital Care Premier — $5/month + 15% off all supplies</div>
+    <div class="tip">Blue LED mode will make neon decor absolutely electric</div>
+    <div class="tip">Smart outlet set to local sunrise/sunset schedule</div>
+    <div class="tip">Feed tiny pinch of flakes every 2 days during cycling</div>
+  </div>
+</div>
+
+<!-- BONSAI BETTA PANEL -->
+<div class="tank-panel" id="panel-bonsai">
+  <div class="budget-strip">
+    <div class="bstat"><span class="bstat-label">Est. Total</span><span class="bstat-val" id="bonsai-total" style="color:var(--bonsai2)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Invested</span><span class="bstat-val" id="bonsai-spent" style="color:var(--bonsai)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Remaining</span><span class="bstat-val" id="bonsai-remain" style="color:#aaa">$0</span></div>
+  </div>
+  <div class="prog-wrap">
+    <div class="prog-row"><span class="prog-label">Build Progress</span><span class="prog-pct" id="bonsai-pct" style="color:var(--bonsai)">0%</span></div>
+    <div class="prog-track"><div class="prog-fill bonsai-fill" id="bonsai-bar" style="width:0%"></div></div>
+  </div>
+  <div class="phases" id="bonsai-phases"></div>
+  <div class="stocking" style="border-color:rgba(74,173,122,0.2)">
+    <div class="stocking-title" style="color:var(--bonsai)">◆ Planned Livestock</div>
+    <div class="stock-item">1x Betta fish — TBD variety</div>
+    <div class="stock-item">Nerite snails × 2-3 — add first</div>
+    <div class="stock-item">Amano shrimp × 3-5 — add second, very ammonia sensitive</div>
+    <div class="stock-item">Betta last — after snails and shrimp established</div>
+  </div>
+  <div class="tips" style="border-color:rgba(74,173,122,0.2)">
+    <div class="tips-title" style="color:var(--bonsai)">✦ Tips</div>
+    <div class="tip">Fluval Stratum lowers pH naturally — ideal for betta</div>
+    <div class="tip">Live plants consume nitrates — reduces water change frequency</div>
+    <div class="tip">Smart strip set to local sunrise/sunset schedule</div>
+    <div class="tip">Bug Bites every 2 days during cycling as ammonia source</div>
+  </div>
+</div>
+
+<!-- JUNGLE PANEL -->
+<div class="tank-panel" id="panel-jungle">
+  <div class="budget-strip">
+    <div class="bstat"><span class="bstat-label">Est. Total</span><span class="bstat-val" id="jungle-total" style="color:var(--jungle2)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Invested</span><span class="bstat-val" id="jungle-spent" style="color:var(--jungle)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Remaining</span><span class="bstat-val" id="jungle-remain" style="color:#aaa">$0</span></div>
+  </div>
+  <div class="prog-wrap">
+    <div class="prog-row"><span class="prog-label">Build Progress</span><span class="prog-pct" id="jungle-pct" style="color:var(--jungle)">0%</span></div>
+    <div class="prog-track"><div class="prog-fill jungle-fill" id="jungle-bar" style="width:0%"></div></div>
+  </div>
+  <div class="phases" id="jungle-phases"></div>
+
+  <!-- WATER TEST LOG — Jungle only so far -->
+  <div class="test-log" style="border-color:rgba(124,92,191,0.2)">
+    <div class="test-log-title" style="color:#aa88ee">🧪 Water Test Log</div>
+    <div class="test-row">
+      <span class="test-date" style="font-size:0.45rem;color:var(--dim)">DATE</span>
+      <span class="test-header">NH₃ ppm</span>
+      <span class="test-header">NO₂ ppm</span>
+      <span class="test-header">NO₃ ppm</span>
+      <span class="test-header">pH</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">May 5</span>
+      <span class="test-val val-good">0.25</span>
+      <span class="test-val val-good">0.25</span>
+      <span class="test-val val-ok">10</span>
+      <span class="test-val val-good">6.8</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">May 7 →</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+    </div>
+  </div>
+
+  <div class="stocking" style="border-color:rgba(124,92,191,0.2)">
+    <div class="stocking-title" style="color:#aa88ee">◆ Planned Livestock</div>
+    <div class="stock-item">Ember tetras — school of 8-10</div>
+    <div class="stock-item">Dwarf gourami × 1 — centerpiece fish</div>
+    <div class="stock-item">Add after full cycle complete ~May 21-28</div>
+  </div>
+  <div class="tips" style="border-color:rgba(124,92,191,0.2)">
+    <div class="tips-title" style="color:#aa88ee">🌴 Tips</div>
+    <div class="tip">Monstera and pothos roots absorb nitrates — natural filtration</div>
+    <div class="tip">2x Charm Shine lights on sunrise/sunset built-in timer</div>
+    <div class="tip">Asymmetric jungle layout — leave open swimming space front left</div>
+    <div class="tip">Fluval M50 — premium thermostat heater, running at 80°F</div>
+    <div class="tip">Cycle progressing fast — nitrate already at 10ppm on Day 5!</div>
+  </div>
+</div>
+
+<!-- KAYLEN'S TANK PANEL -->
+<div class="tank-panel" id="panel-kaylen">
+  <div class="budget-strip">
+    <div class="bstat"><span class="bstat-label">Est. Total</span><span class="bstat-val" id="kaylen-total" style="color:var(--sky2)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Invested</span><span class="bstat-val" id="kaylen-spent" style="color:var(--sky)">$0</span></div>
+    <div class="bstat"><span class="bstat-label">Remaining</span><span class="bstat-val" id="kaylen-remain" style="color:#aaa">$0</span></div>
+  </div>
+  <div class="prog-wrap">
+    <div class="prog-row"><span class="prog-label">Build Progress</span><span class="prog-pct" id="kaylen-pct" style="color:var(--sky)">0%</span></div>
+    <div class="prog-track"><div class="prog-fill kaylen-fill" id="kaylen-bar" style="width:0%"></div></div>
+  </div>
+  <div class="phases" id="kaylen-phases"></div>
+
+  <!-- WATER TEST LOG — Kaylen -->
+  <div class="test-log" style="border-color:rgba(56,182,255,0.2)">
+    <div class="test-log-title" style="color:var(--sky)">🧪 Water Test Log</div>
+    <div class="test-row">
+      <span class="test-date" style="font-size:0.45rem;color:var(--dim)">DATE</span>
+      <span class="test-header">NH₃ ppm</span>
+      <span class="test-header">NO₂ ppm</span>
+      <span class="test-header">NO₃ ppm</span>
+      <span class="test-header">pH</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">Apr 26</span>
+      <span class="test-val val-good">0</span>
+      <span class="test-val val-good">0</span>
+      <span class="test-val val-good">0</span>
+      <span class="test-val val-warn">6.2 ⚠️</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">May 3</span>
+      <span class="test-val val-good">0.25</span>
+      <span class="test-val val-warn">2.0 ⚠️</span>
+      <span class="test-val val-ok">20</span>
+      <span class="test-val val-good">6.8</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">May 5 🔥</span>
+      <span class="test-val val-good">0.25</span>
+      <span class="test-val val-ok">0.50 ↓</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+    </div>
+    <div class="test-row">
+      <span class="test-date">May 6 →</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+      <span class="test-val" style="color:var(--dim)">—</span>
+    </div>
+    <div style="padding:8px 0 2px; font-size:0.52rem; color:var(--sky); font-style:italic;">
+      🔥 Nitrite dropping fast 2.0→0.50 · Est. betta day May 9-11!
+    </div>
+  </div>
+
+  <div class="stocking" style="border-color:rgba(56,182,255,0.2)">
+    <div class="stocking-title" style="color:var(--sky)">◆ Planned Livestock</div>
+    <div class="stock-item">1x Betta fish — cycle almost done! 🏆</div>
+    <div class="stock-item">Est. betta day May 9-11 — test daily now!</div>
+    <div class="stock-item">When NH₃ = 0 AND NO₂ = 0 → do 30% water change → wait 24hrs → betta!</div>
+    <div class="stock-item">Watch pH — if drops below 6.0 add small crushed coral to filter</div>
+  </div>
+  <div class="tips" style="border-color:rgba(56,182,255,0.2)">
+    <div class="tips-title" style="color:var(--sky)">💙 Tips</div>
+    <div class="tip">Day 23 — FINAL STRETCH — test daily until NH₃ AND NO₂ both = 0</div>
+    <div class="tip">Java ferns never bury roots — tie to Mopani wood</div>
+    <div class="tip">Creek stones passed vinegar test — safe for tank ✓</div>
+    <div class="tip">Betta bulbs may take 2-4 weeks to sprout — be patient</div>
+    <div class="tip">Frogbit naturally removes nitrates — great cycle helper</div>
+    <div class="tip">Pennywort grows fast — trim regularly to prevent overgrowth</div>
+    <div class="tip">Mixed substrate still works — nutrients present throughout</div>
+    <div class="tip">Fluval M50 same as Dustin's — set to 77-79°F for betta</div>
+  </div>
+</div>
+
+<footer>dustin's aquarium command center v2.0 · 4 active builds · tap tabs to switch · tap checkboxes to track · vinton, virginia</footer>
+
+<script>
+const KEYS = { neon: 'cmd-neon-v1', bonsai: 'cmd-bonsai-v1', jungle: 'cmd-jungle-v1', kaylen: 'cmd-kaylen-v1' };
+
+const tanks = {
+  neon: {
+    phases: [
+      { tag: "01 · TANK", title: "Tank & Equipment", items: [
+        { n:"Imagitarium 3 Gal Rimless Cube", note:"✓ $25 w/tax · 8.7\"×8.7\"×8.7\" · black static cling background installed", p:25, owned:true },
+        { n:"Charm Shine Mini Clip LED (YGD-01)", note:"✓ $3.48 · 5.0 stars · multi-mode USB · on smart outlet sunrise/sunset schedule", p:3.48, owned:true },
+        { n:"Imagitarium IN-FIL 10 Sponge Filter", note:"✓ $9.99 · rated to 10 gal · gentle flow ideal for bettas", p:9.99, owned:true },
+        { n:"Vibrant Life 5-15 Gal Air Pump", note:"✓ $10.12 · 1200cc/min · check valve included · Walmart best seller", p:10.12, owned:true },
+        { n:"Stand — Using Dresser", note:"✓ $0 · currently on bedroom dresser · no stand needed", p:0, owned:true },
+      ]},
+      { tag: "02 · SUBSTRATE", title: "Substrate", items: [
+        { n:"Black Diamond Medium Blasting Abrasives", note:"✓ $16 bag ÷ 4 tanks = $4.00 · thoroughly rinsed · 1.5\" depth with taper", p:4.00, owned:true },
+        { n:"Black Static Cling Background", note:"✓ $4.94 roll ÷ 3 uses = $1.65 · static cling, no glue · water method applied", p:1.65, owned:true },
+      ]},
+      { tag: "03 · DÉCOR", title: "Décor", items: [
+        { n:"Komodo Pink Mushroom Tree", note:"✓ $11.98 · Walmart best seller · main focal piece off-center back right", p:11.98, owned:true },
+        { n:"Ameliade 25-Pack Artificial Plants", note:"✓ $8.99 · 4.6★ · multi-height colorful plants installed", p:8.99, owned:true },
+        { n:"Zeiwysi 4-Pack Silicone Fluorescent Decor", note:"✓ $11.90 · jellyfish & mushrooms · silicone is betta-fin safe", p:11.90, owned:true },
+        { n:"GloFish Yellow Anemone Ornament", note:"✓ $5.59 · Amazon's Choice · neon yellow-green tentacles", p:5.59, owned:true },
+      ]},
+      { tag: "04 · EQUIPMENT", title: "Equipment & Supplies", items: [
+        { n:"DaToo Mini Heater 25W", note:"✓ $6.69 · 4.4★ · preset 78°F · no adjustment needed · plug and go", p:6.69, owned:true },
+        { n:"QZQ Digital Thermometer (split 2 tanks)", note:"✓ $9.99 ÷ 2 = $5.00 · reading correctly", p:5.00, owned:true },
+        { n:"Imagitarium Water Conditioner 16oz", note:"✓ $14.99 −15% = $12.74 ÷ 4 = $3.19 · 30 drops for 3 gal · shared", p:3.19, owned:true },
+        { n:"API Freshwater Master Test Kit", note:"✓ $30.58 ÷ 4 = $7.65 · test every 3 days during cycling · shared", p:7.65, owned:true },
+        { n:"Seachem Stability", note:"✓ $17.99 −15% = $15.29 ÷ 4 = $3.82 · 1/3 capful Day 1 · shared", p:3.82, owned:true },
+        { n:"Imagitarium Gravel Vacuum Small", note:"✓ $16.99 ÷ 4 = $4.25 · shared across all tanks", p:4.25, owned:true },
+        { n:"Imagitarium Aquarium Net", note:"✓ $4.99 −15% = $4.24 ÷ 4 = $1.06 · shared across all tanks", p:1.06, owned:true },
+        { n:"Imagitarium Black Airline Tubing 8'", note:"✓ $4.99 −15% = $4.24 ÷ 4 = $1.06 · connects pump to filter", p:1.06, owned:true },
+        { n:"Imagitarium Muck Magnet Glass Scraper", note:"✓ $14.99 −15% = $12.74 ÷ 4 = $3.19 · shared across all tanks", p:3.19, owned:true },
+        { n:"Sukh Ceramic Bio Bag", note:"✓ $6.99 ÷ 4 = $1.75 · rinsed · installed in filter · 2 bags remaining", p:1.75, owned:true },
+      ]},
+      { tag: "05 · FISH", title: "The Fish — Buy Last!", items: [
+        { n:"1x Betta Fish — TBD", note:"Buy ONLY after full 4-6 week cycle · one betta max · GloFish, alien, or standard TBD", p:20, owned:false },
+        { n:"Seachem Prime", note:"Grab when picking up fish · detoxifies ammonia during cycling", p:8, owned:false },
+      ]},
+    ]
+  },
+
+  bonsai: {
+    phases: [
+      { tag: "01 · TANK", title: "Tank & Stand", items: [
+        { n:"GloFish 5 Gal Portrait Kit", note:"✓ $65.59 w/tax · built-in hidden filtration & LED · portrait orientation", p:65.59, owned:true },
+        { n:"TOSKING 2-Tier Metal Stand 30\"", note:"✓ $32.07 · 200 lb capacity · Amazon's Choice · living room placement", p:32.07, owned:true },
+      ]},
+      { tag: "02 · SUBSTRATE", title: "Substrate", items: [
+        { n:"Fluval Stratum + Black Diamond (layered)", note:"✓ ÷ 4 tanks = $11.75 · Stratum base layer, Black Diamond cap · 1.5\" total depth", p:11.75, owned:true },
+      ]},
+      { tag: "03 · HARDSCAPE & DÉCOR", title: "Hardscape & Décor", items: [
+        { n:"Spiderwood — Bonsai Vertical Formation", note:"✓ Repurposed from leopard gecko tank · boiled 45min · stunning bonsai tree silhouette", p:0, owned:true },
+        { n:"Back Left Corner Cave Hide", note:"✓ $3.15 after promos · buried under substrate · essential betta shelter", p:3.15, owned:true },
+        { n:"Betta Leaf Hammock", note:"✓ Installed 1-2\" below surface · bettas rest near surface to breathe", p:4, owned:true },
+        { n:"Surface Stone Float Hide", note:"✓ Suction cupped top right corner · betta territory near surface", p:3, owned:true },
+      ]},
+      { tag: "04 · EQUIPMENT", title: "Equipment & Supplies", items: [
+        { n:"DaToo Mini Heater 25W", note:"✓ $6.69 · preset 78°F · positioned behind spiderwood · hidden from front view", p:6.69, owned:true },
+        { n:"Whisper Filter Media Cartridge", note:"✓ Included in GloFish kit · green cartridge installed in hidden rear compartment", p:0, owned:true },
+        { n:"Sukh Ceramic Bio Bag (¾ full)", note:"✓ $1.75 · rinsed · installed in rear filter compartment alongside cartridge", p:1.75, owned:true },
+        { n:"Filter Fiber on Intake Grate", note:"✓ Free · white polyfill tucked behind starburst intake · reduces flow for betta", p:0, owned:true },
+        { n:"Imagitarium Water Conditioner", note:"✓ ÷ 4 = $3.19 · ½ tsp per fill · shared", p:3.19, owned:true },
+        { n:"API Freshwater Master Test Kit", note:"✓ ÷ 4 = $7.65 · shared · test Day 7 = May 8", p:7.65, owned:true },
+        { n:"Seachem Stability", note:"✓ ÷ 4 = $3.82 · ½ capful Day 1 · ¼ capful days 2-7 · shared", p:3.82, owned:true },
+        { n:"Imagitarium Gravel Vacuum Small", note:"✓ ÷ 4 = $4.25 · shared", p:4.25, owned:true },
+        { n:"Imagitarium Muck Magnet Glass Scraper", note:"✓ ÷ 4 = $3.19 · shared", p:3.19, owned:true },
+      ]},
+      { tag: "05 · PLANTS", title: "Live Plants — TBD", items: [
+        { n:"Java Moss or Christmas Moss", note:"Tie to spiderwood branches · grows into bonsai canopy naturally · very low maintenance", p:8, owned:false },
+        { n:"Anubias Nana Petite", note:"Attach to wood with super glue gel · low light · betta & shrimp safe", p:8, owned:false },
+        { n:"Java Fern", note:"Tie to driftwood, never bury roots · thrives in low light · adds height", p:7, owned:false },
+        { n:"Cryptocoryne Wendtii", note:"Plant in Stratum · will melt then regrow stronger · beautiful rosette", p:6, owned:false },
+      ]},
+      { tag: "06 · LIVESTOCK", title: "Livestock — After Full Cycle", items: [
+        { n:"Nerite Snails × 2-3", note:"Add first · best algae cleaners · won't breed in freshwater", p:9, owned:false },
+        { n:"Amano Shrimp × 3-5", note:"Add second · very ammonia sensitive · wait for perfect parameters", p:12, owned:false },
+        { n:"1x Betta Fish — TBD", note:"Add last · after snails and shrimp established · one betta max · est. May 22-29", p:20, owned:false },
+      ]},
+    ]
+  },
+
+  jungle: {
+    phases: [
+      { tag: "01 · TANK", title: "Tank & Stand", items: [
+        { n:"Imagitarium 13.3 Gal Rimless Shallow", note:"✓ $48.65 w/tax after discounts · kitchen focal point · main entrance showcase", p:48.65, owned:true },
+        { n:"Stand — Repurposed Kitchen Pantry Stand", note:"✓ $0 · perfect kitchen height · first thing guests see entering home", p:0, owned:true },
+      ]},
+      { tag: "02 · SUBSTRATE", title: "Substrate", items: [
+        { n:"Fluval Stratum + Black Diamond (layered)", note:"✓ ÷ 4 tanks = $11.75 · Stratum base, Black Diamond cap · sloped 3\" back to 1\" front", p:11.75, owned:true },
+        { n:"3pc Aquarium Sand Dividers (Black)", note:"✓ $6.94 ÷ 2 = $3.47 · kept in permanently · holds slope · separates substrate zones", p:3.47, owned:true },
+        { n:"Black Static Cling Background", note:"✓ Applied to outside back glass · static cling, water method · no residue", p:1.65, owned:true },
+      ]},
+      { tag: "03 · HARDSCAPE", title: "Hardscape & Wood", items: [
+        { n:"Mopani Wood", note:"✓ $12.99 −15% Petco = $11.04 · dense reddish-brown · stunning texture · partially sunk", p:11.04, owned:true },
+        { n:"Imagitarium Driftwood Medium", note:"✓ $18.99 −15% Petco = $16.14 · mid-ground composition piece", p:16.14, owned:true },
+        { n:"Imagitarium Driftwood Large", note:"✓ $24.99 −15% Petco = $21.24 · main structural diagonal piece · waterlogging", p:21.24, owned:true },
+        { n:"Fish Tank Water Change Pipe Fixing", note:"✓ $1.93 ÷ 2 = $0.97 · water change management", p:0.97, owned:true },
+      ]},
+      { tag: "04 · EMERSED PLANTS", title: "Hang-On-Back Plants (Active)", items: [
+        { n:"Monstera Deliciosa (HOB)", note:"✓ $12.00 · new bloom appearing · cracked stem taped · roots entering water", p:12, owned:true },
+        { n:"Pothos (HOB)", note:"✓ $8.00 · nursing back to health · excellent nitrate absorber · roots in water", p:8, owned:true },
+        { n:"Aquarium Plant Cultivation Holders", note:"✓ $6.37 ÷ 2 = $3.19 · HOB plant holders installed both sides", p:3.19, owned:true },
+      ]},
+      { tag: "05 · SUBMERGED PLANTS", title: "Submerged Plants — TBD", items: [
+        { n:"Vallisneria (background)", note:"Plant in Stratum · grass-like · grows tall & waves in current · very hardy beginner plant", p:6, owned:false },
+        { n:"Amazon Sword (background)", note:"Plant in Stratum · large broad leaves · dramatic centerpiece background plant", p:7, owned:false },
+        { n:"Java Fern (midground)", note:"Tie to driftwood — never bury roots · bulletproof beginner plant", p:6, owned:false },
+        { n:"Anubias Barteri (midground)", note:"Attach to driftwood · larger than Nana · virtually indestructible · slow growing", p:8, owned:false },
+        { n:"Bucephalandra (midground)", note:"Attach to driftwood · slight iridescent sheen · cool texture", p:8, owned:false },
+        { n:"Java Moss (foreground/wood base)", note:"Tie to substrate and wood bases · spreads naturally · lush jungle floor effect", p:6, owned:false },
+        { n:"Dwarf Sagittkaylen (foreground carpet)", note:"Plant in Stratum · spreads via runners · easy natural-looking carpet", p:7, owned:false },
+        { n:"Frogbit (floating)", note:"Floating rosettes · absorbs nitrates · provides shade & cover · tetras love it", p:5, owned:false },
+      ]},
+      { tag: "06 · LIGHTING", title: "Lighting", items: [
+        { n:"2x Charm Shine 12\" Full Spectrum LED", note:"✓ $18 × 2 = $36.00 · multi-color · USB · GHome smart strip · 8am-8pm schedule", p:36, owned:true },
+        { n:"LED Plant Grow Light (HOB plants)", note:"✓ ~$20 · mounted above tank · dedicated to emersed monstera & pothos", p:20, owned:true },
+      ]},
+      { tag: "07 · EQUIPMENT", title: "Equipment & Supplies", items: [
+        { n:"Imagitarium IN-FIL 20 Sponge Filter", note:"✓ $12.99 −15% Petco = $11.04 · wrapped in filter fiber · back right corner", p:11.04, owned:true },
+        { n:"Fluval M50 Heater", note:"✓ $30.00 · horizontal back wall mount · running at 80°F · premium dual sensor", p:30, owned:true },
+        { n:"Imagitarium Standing Thermometer", note:"✓ $4.99 −15% = $4.24 · dedicated to this tank", p:4.24, owned:true },
+        { n:"Imagitarium Water Conditioner 16oz", note:"✓ ÷ 4 = $3.19 · 1.5 tsp per fill · shared", p:3.19, owned:true },
+        { n:"API Freshwater Master Test Kit", note:"✓ ÷ 4 = $7.65 · next test May 7 · shared", p:7.65, owned:true },
+        { n:"Seachem Stability", note:"✓ ÷ 4 = $3.82 · 1 capful daily · shared", p:3.82, owned:true },
+        { n:"Imagitarium Gravel Vacuum Small", note:"✓ ÷ 4 = $4.25 · shared", p:4.25, owned:true },
+        { n:"Imagitarium Muck Magnet Glass Scraper", note:"✓ ÷ 4 = $3.19 · shared", p:3.19, owned:true },
+        { n:"Sukh Ceramic Bio Bag", note:"✓ ÷ 4 = $1.75 · installed in filter", p:1.75, owned:true },
+        { n:"GHome Smart Power Strip (4-outlet)", note:"✓ ~$20 · WiFi · controls both lights + pump + heater independently", p:20, owned:true },
+        { n:"Polyester Filter Fiber", note:"✓ ~$4 · wrapped around sponge filter · polishes water clarity", p:4, owned:true },
+      ]},
+      { tag: "08 · LIVESTOCK", title: "Livestock — After Full Cycle", items: [
+        { n:"Ember Tetras × 8-10", note:"School of glowing orange tetras · perfect jungle contrast · est. add May 21-28", p:25, owned:false },
+        { n:"Dwarf Gourami × 1 Male", note:"Centerpiece fish · electric blue/red · compatible with tetras · add 1-2 wks after tetras", p:15, owned:false },
+      ]},
+    ]
+  },
+
+  kaylen: {
+    phases: [
+      { tag: "01 · TANK", title: "Tank & Stand", items: [
+        { n:"Imagitarium 14 Gal Cube — Glass Top", note:"✓ Started Apr 24 · Day 23 · cycle in final stretch · betta day est. May 9-11!", p:65, owned:true },
+        { n:"Stand", note:"✓ On hand · bedroom placement", p:0, owned:true },
+      ]},
+      { tag: "02 · SUBSTRATE", title: "Substrate", items: [
+        { n:"Fluval Stratum + Black Diamond (mixed)", note:"✓ ÷ 4 tanks = $11.75 · mixed together (not layered) · nutrients throughout", p:11.75, owned:true },
+      ]},
+      { tag: "03 · HARDSCAPE", title: "Hardscape & Wood", items: [
+        { n:"Mopani Wood × 3 pieces (6\"-9\")", note:"✓ ~$20 for 3 pieces · range from 6-9 inches · natural forest floor layout", p:20, owned:true },
+        { n:"2x Creek Stones", note:"✓ $0 · pulled from local creek · scrubbed + boiled + passed vinegar test · 100% safe", p:0, owned:true },
+      ]},
+      { tag: "04 · PLANTS", title: "Live Plants (Already In Tank)", items: [
+        { n:"Java Ferns", note:"✓ In tank · looking healthy and green · tie to Mopani — never bury rhizome", p:8, owned:true },
+        { n:"Frogbit (floating)", note:"✓ In tank · absorbs nitrates · speeds up cycle naturally", p:5, owned:true },
+        { n:"Pennywort", note:"✓ In tank · fast grower · trim regularly to prevent surface takeover", p:5, owned:true },
+        { n:"Anubias", note:"✓ In tank · attach to wood · never bury rhizome · virtually indestructible", p:7, owned:true },
+        { n:"Betta Bulbs (in substrate)", note:"✓ Planted · may take 2-4 weeks to sprout · Aponogeton species · beautiful when grown", p:6, owned:true },
+        { n:"Betta Leaf Hammock", note:"✓ Installed · position 1-2\" below surface for easy surface breathing access", p:4, owned:true },
+      ]},
+      { tag: "05 · LIGHTING", title: "Lighting", items: [
+        { n:"Nano HOB LED Light — Pet Aquatic Warehouse", note:"✓ $25 · Lynchburg local purchase · hang-on-back style · adequate for low-med light plants", p:25, owned:true },
+      ]},
+      { tag: "06 · EQUIPMENT", title: "Equipment & Supplies", items: [
+        { n:"Fluval M50 Heater", note:"✓ $30.00 · same as Dustin's · set to 77-79°F · target 78°F for betta", p:30, owned:true },
+        { n:"Imagitarium IN-FIL 20 Sponge Filter", note:"✓ $11.04 · same as Dustin's 13.3 gal · gentle flow", p:11.04, owned:true },
+        { n:"Whisper Air Pump", note:"✓ On hand · same model as Dustin's · powers sponge filter", p:10, owned:true },
+        { n:"Imagitarium Water Conditioner", note:"✓ ÷ 4 = $3.19 · shared with Dustin · dose per gallon on label", p:3.19, owned:true },
+        { n:"API Freshwater Master Test Kit", note:"✓ ÷ 4 = $7.65 · shared · TEST DAILY NOW — final stretch!", p:7.65, owned:true },
+        { n:"Seachem Stability", note:"✓ ÷ 4 = $3.82 · shared · daily dose during cycling", p:3.82, owned:true },
+        { n:"Imagitarium Gravel Vacuum Small", note:"✓ ÷ 4 = $4.25 · shared", p:4.25, owned:true },
+        { n:"Imagitarium Muck Magnet Glass Scraper", note:"✓ ÷ 4 = $3.19 · shared", p:3.19, owned:true },
+      ]},
+      { tag: "07 · STILL NEEDED", title: "Still Needed", items: [
+        { n:"Seachem Prime", note:"Grab when picking up betta · detoxifies ammonia in emergency · essential safety net", p:8, owned:false },
+        { n:"Additional Background Plants", note:"Back of tank looks sparse — Vallisneria or Jungle Val would fill it beautifully", p:6, owned:false },
+        { n:"1x Betta Fish — TBD", note:"Add ONLY after full cycle — ammonia 0, nitrite 0, nitrate rising · est. May 15-22", p:20, owned:false },
+      ]},
+    ]
+  }
+};
+
+let state = { neon:{}, bonsai:{}, jungle:{}, kaylen:{} };
+
+async function loadState() {
+  for (const tank of ['neon','bonsai','jungle','kaylen']) {
+    try {
+      const r = await window.storage.get(KEYS[tank]);
+      if (r && r.value) state[tank] = JSON.parse(r.value);
+    } catch(e) { state[tank] = {}; }
+    tanks[tank].phases.forEach((ph, pi) => {
+      ph.items.forEach((item, ii) => {
+        const k = `${pi}-${ii}`;
+        if (item.owned && !(k in state[tank])) state[tank][k] = true;
+      });
+    });
+    await saveState(tank);
+  }
+}
+
+async function saveState(tank) {
+  try { await window.storage.set(KEYS[tank], JSON.stringify(state[tank])); } catch(e) {}
+}
+
+function calcTotals(tank) {
+  let total = 0, spent = 0, count = 0, done = 0;
+  tanks[tank].phases.forEach((ph, pi) => {
+    ph.items.forEach((item, ii) => {
+      total += item.p; count++;
+      if (state[tank][`${pi}-${ii}`]) { spent += item.p; done++; }
+    });
+  });
+  document.getElementById(`${tank}-total`).textContent = '$' + total.toFixed(2);
+  document.getElementById(`${tank}-spent`).textContent = '$' + spent.toFixed(2);
+  document.getElementById(`${tank}-remain`).textContent = '$' + (total-spent).toFixed(2);
+  const pct = count ? Math.round(done/count*100) : 0;
+  document.getElementById(`${tank}-bar`).style.width = pct + '%';
+  document.getElementById(`${tank}-pct`).textContent = pct + '%';
+}
+
+async function toggle(tank, key) {
+  state[tank][key] = !state[tank][key];
+  await saveState(tank);
+  const el = document.getElementById(`item-${tank}-${key}`);
+  const cb = document.getElementById(`cb-${tank}-${key}`);
+  el.classList.toggle('done', state[tank][key]);
+  cb.classList.toggle('on', state[tank][key]);
+  calcTotals(tank);
+}
+
+function render(tank) {
+  const container = document.getElementById(`${tank}-phases`);
+  container.innerHTML = '';
+  tanks[tank].phases.forEach((ph, pi) => {
+    const total = ph.items.reduce((a,b) => a+b.p, 0);
+    const div = document.createElement('div');
+    div.className = 'phase';
+    div.innerHTML = `
+      <div class="phase-hdr">
+        <span class="phase-tag">${ph.tag}</span>
+        <span class="phase-title">${ph.title}</span>
+        <span class="phase-cost">~$${total.toFixed(2)}</span>
+      </div>
+      ${ph.items.map((item, ii) => {
+        const k = `${pi}-${ii}`;
+        const isDone = !!state[tank][k];
+        const lbl = item.p === 0 ? 'ON HAND' : item.owned ? 'PAID' : 'TARGET';
+        return `
+          <div class="item${isDone?' done':''}" id="item-${tank}-${k}">
+            <div>
+              <div class="item-name">${item.n}</div>
+              <div class="item-note">${item.note}</div>
+            </div>
+            <div class="item-price">
+              <span class="item-lbl">${lbl}</span>
+              $${item.p.toFixed(2)}
+            </div>
+            <div class="chk${isDone?' on':''}" id="cb-${tank}-${k}" onclick="toggle('${tank}','${k}')"></div>
+          </div>`;
+      }).join('')}`;
+    container.appendChild(div);
+  });
+  calcTotals(tank);
+}
+
+function switchTab(tank) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tank-panel').forEach(p => p.classList.remove('active'));
+  document.querySelector(`[data-tank="${tank}"]`).classList.add('active');
+  document.getElementById(`panel-${tank}`).classList.add('active');
+}
+
+(async () => {
+  await loadState();
+  ['neon','bonsai','jungle','kaylen'].forEach(render);
+})();
+</script>
+</body>
+</html>
